@@ -106,51 +106,47 @@ public class FPSBoostMod implements ClientModInitializer {
     }
 
     private void applyOptimalSettings(Minecraft mc) {
-        try {
-            var opts = mc.options;
+        var opts = mc.options;
+        int applied = 0;
 
-            // Save original render distance
-            originalRenderDistance = opts.renderDistance().get();
-            currentRenderDistance = originalRenderDistance;
+        // Save original render distance
+        try { originalRenderDistance = opts.renderDistance().get(); currentRenderDistance = originalRenderDistance; applied++; } catch (Exception e) { logFail("renderDistance", e); }
 
-            // Max framerate — unlimited
-            opts.framerateLimit().set(260);
+        // Max framerate — unlimited
+        try { opts.framerateLimit().set(260); applied++; } catch (Exception e) { logFail("framerateLimit", e); }
 
-            // Particles — minimal
-            // 0 = All, 1 = Decreased, 2 = Minimal
-            opts.particles().set(net.minecraft.client.ParticleStatus.MINIMAL);
+        // Particles — minimal
+        try { opts.particles().set(net.minecraft.client.ParticleStatus.MINIMAL); applied++; } catch (Exception e) { logFail("particles", e); }
 
-            // VSync off
-            opts.enableVsync().set(false);
+        // VSync off
+        try { opts.enableVsync().set(false); applied++; } catch (Exception e) { logFail("vsync", e); }
 
-            // Graphics — fast
-            opts.graphicsMode().set(net.minecraft.client.GraphicsStatus.FAST);
+        // Smooth lighting off
+        try { opts.ambientOcclusion().set(false); applied++; } catch (Exception e) { logFail("ambientOcclusion", e); }
 
-            // Smooth lighting off — saves CPU
-            opts.ambientOcclusion().set(false);
+        // Entity shadows off
+        try { opts.entityShadows().set(false); applied++; } catch (Exception e) { logFail("entityShadows", e); }
 
-            // Entity shadows off
-            opts.entityShadows().set(false);
+        // View bobbing off
+        try { opts.bobView().set(false); applied++; } catch (Exception e) { logFail("bobView", e); }
 
-            // View bobbing off — slight perf gain
-            opts.bobView().set(false);
+        // Clouds off
+        try { opts.cloudStatus().set(net.minecraft.client.CloudStatus.OFF); applied++; } catch (Exception e) { logFail("cloudStatus", e); }
 
-            // Clouds off
-            opts.cloudStatus().set(net.minecraft.client.CloudStatus.OFF);
+        // Reduce entity distance
+        try { opts.entityDistanceScaling().set(0.5); applied++; } catch (Exception e) { logFail("entityDistanceScaling", e); }
 
-            // Reduce entity distance
-            opts.entityDistanceScaling().set(0.5);
+        // FOV effects off
+        try { opts.fovEffectScale().set(0.0); applied++; } catch (Exception e) { logFail("fovEffectScale", e); }
 
-            // FOV effects off
-            opts.fovEffectScale().set(0.0);
+        // Distortion effects off
+        try { opts.screenEffectScale().set(0.0); applied++; } catch (Exception e) { logFail("screenEffectScale", e); }
 
-            // Distortion effects off
-            opts.screenEffectScale().set(0.0);
+        System.out.println("[FPSBoost] Applied " + applied + "/11 settings optimizations");
+    }
 
-            System.out.println("[FPSBoost] Settings applied: particles=MINIMAL, graphics=FAST, clouds=OFF, entityDist=50%, shadows=OFF, vsync=OFF, maxFPS=260");
-        } catch (Exception e) {
-            System.err.println("[FPSBoost] Settings error: " + e.getMessage());
-        }
+    private void logFail(String setting, Exception e) {
+        System.err.println("[FPSBoost] Could not set " + setting + ": " + e.getMessage());
     }
 
     private void autoTuneRenderDistance(Minecraft mc) {
