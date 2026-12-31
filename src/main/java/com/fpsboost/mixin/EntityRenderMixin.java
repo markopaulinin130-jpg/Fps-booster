@@ -20,7 +20,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public class EntityRenderMixin {
 
     @Inject(method = "shouldRender", at = @At("HEAD"), cancellable = true, require = 0)
-    private <E extends Entity> void fpsboost$cullEntities(E entity, double camX, double camY, double camZ, CallbackInfoReturnable<Boolean> cir) {
+    private <E extends Entity> void fpsboost$cullEntities(E entity, net.minecraft.client.renderer.culling.Frustum frustum, CallbackInfoReturnable<Boolean> cir) {
         try {
             FPSBoostMod mod = FPSBoostMod.getInstance();
             if (mod == null || !mod.isEnabled()) return;
@@ -28,18 +28,21 @@ public class EntityRenderMixin {
             // Never cull players
             if (entity instanceof net.minecraft.world.entity.player.Player) return;
 
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.player == null) return;
+
             // 1. Skip invisible entities
             if (mod.shouldSkipInvisible() && entity.isInvisible()) {
                 cir.setReturnValue(false);
                 return;
             }
 
-            double dx = camX - entity.getX();
-            double dy = camY - entity.getY();
-            double dz = camZ - entity.getZ();
+            // 2. Distance culling
+            double dx = mc.player.getX() - entity.getX();
+            double dy = mc.player.getY() - entity.getY();
+            double dz = mc.player.getZ() - entity.getZ();
             double distSq = dx * dx + dy * dy + dz * dz;
 
-            // 2. Distance culling
             if (!mod.shouldRenderEntity(distSq)) {
                 cir.setReturnValue(false);
                 return;
