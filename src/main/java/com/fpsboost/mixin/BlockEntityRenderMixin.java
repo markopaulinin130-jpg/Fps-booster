@@ -16,11 +16,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(BlockEntityRenderDispatcher.class)
 public class BlockEntityRenderMixin {
 
-    @Inject(method = "render", at = @At("HEAD"), cancellable = true, require = 0)
+    @Inject(method = "tryRender", at = @At("HEAD"), cancellable = true, require = 0)
     private <E extends BlockEntity> void fpsboost$cullDistantBlockEntities(
-            E blockEntity, float partialTick, net.minecraft.client.gui.GuiGraphicsExtractor gfx,
-            net.minecraft.client.renderer.MultiBufferSource bufferSource,
-            CallbackInfo ci) {
+            E blockEntity, CallbackInfo ci) {
         try {
             FPSBoostMod mod = FPSBoostMod.getInstance();
             if (mod == null || !mod.isEnabled()) return;
