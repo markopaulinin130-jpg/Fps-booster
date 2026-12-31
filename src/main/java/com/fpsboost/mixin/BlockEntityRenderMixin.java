@@ -32,8 +32,8 @@ public class BlockEntityRenderMixin {
             double dz = mc.player.getZ() - pos.getZ();
             double distSq = dx * dx + dy * dy + dz * dz;
 
-            // Block entities beyond 32 blocks don't render
-            if (distSq > 32 * 32) {
+            // Block entities beyond 24 blocks don't render (aggressive)
+            if (!mod.shouldRenderBlockEntity(distSq)) {
                 ci.cancel();
             }
         } catch (Exception ignored) {}

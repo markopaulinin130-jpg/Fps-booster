@@ -6,7 +6,10 @@
   "client": [
     "EntityRenderMixin",
     "ParticleMixin",
-    "BlockEntityRenderMixin"
+    "BlockEntityRenderMixin",
+    "LevelRendererMixin",
+    "WeatherRendererMixin",
+    "ExplosionMixin"
   ],
   "injectors": {
     "defaultRequire": 0

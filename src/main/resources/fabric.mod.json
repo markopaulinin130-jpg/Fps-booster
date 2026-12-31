@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "id": "fpsboost",
-  "version": "1.0.0",
-  "name": "FPS Boost",
-  "description": "Performance optimizer — entity culling, particle reduction, block entity optimization",
+  "version": "2.0.0",
+  "name": "FPS Boost MAX",
+  "description": "Ultimate performance — aggressive entity/block culling, frustum culling, 85% particle reduction, weather skip, item limit",
   "authors": ["Marko"],
   "contact": {},
   "license": "MIT",

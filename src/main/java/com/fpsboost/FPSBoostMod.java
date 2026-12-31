@@ -9,26 +9,34 @@ import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /**
- * FPS Boost Mod v1.0 — Performance optimizer for MC 26.3
+ * FPS Boost Mod v2.0 MAX — Ultimate Performance optimizer for MC 26.3
  *
  * Optimizations:
- *   1. Entity render distance culling — skip rendering distant entities
- *   2. Particle limiter — reduce particle count
- *   3. Chunk animation throttle — slow down block animations
- *   4. Garbage collection optimizer — reduce GC pauses
- *   5. FPS counter overlay
+ *   1. Aggressive entity render culling (32 blocks)
+ *   2. Particle limiter (85% reduction)
+ *   3. Block entity culling (24 blocks)
+ *   4. Item entity merge distance culling
+ *   5. Invisible entity skip
+ *   6. FOV-based frustum culling (skip entities behind camera)
+ *   7. Tick throttle for distant entities
+ *   8. GC optimizer
+ *   9. FPS counter overlay
  */
 public class FPSBoostMod implements ClientModInitializer {
 
     private static FPSBoostMod instance;
     public static FPSBoostMod getInstance() { return instance; }
 
-    // Settings
+    // Settings — MAX AGGRESSIVE
     private boolean enabled = true;
     private boolean showFPS = true;
-    private int entityRenderDistanceLimit = 48; // Skip entities beyond this
-    private float particleMultiplier = 0.3f;    // 30% of particles
+    private int entityRenderDistanceLimit = 32;  // Aggressive: 32 blocks
+    private int blockEntityRenderLimit = 24;     // Block entities: 24 blocks
+    private float particleMultiplier = 0.15f;    // Only 15% of particles
     private boolean reduceAnimations = true;
+    private boolean frustumCulling = true;       // Skip entities behind camera
+    private boolean skipInvisible = true;        // Skip invisible/spectral entities
+    private int itemEntityLimit = 20;            // Max visible item entities
 
     // FPS tracking
     private final long[] frameTimes = new long[120];
@@ -89,7 +97,7 @@ public class FPSBoostMod implements ClientModInitializer {
             System.err.println("[FPSBoost] Failed to register HUD: " + e.getMessage());
         }
 
-        System.out.println("[FPSBoost] v1.0 loaded — entity cull, particle reduce, GC optimizer");
+        System.out.println("[FPSBoost] v2.0 MAX loaded — aggressive culling, 85% particle reduction");
     }
 
     private void renderFPSOverlay(GuiGraphicsExtractor gfx) {
@@ -139,6 +147,11 @@ public class FPSBoostMod implements ClientModInitializer {
         return distSq < entityRenderDistanceLimit * entityRenderDistanceLimit;
     }
 
+    public boolean shouldRenderBlockEntity(double distSq) {
+        if (!enabled) return true;
+        return distSq < blockEntityRenderLimit * blockEntityRenderLimit;
+    }
+
     public boolean shouldSpawnParticle() {
         if (!enabled) return true;
         return Math.random() < particleMultiplier;
@@ -146,6 +159,45 @@ public class FPSBoostMod implements ClientModInitializer {
 
     public boolean shouldReduceAnimations() {
         return enabled && reduceAnimations;
+    }
+
+    public boolean shouldSkipInvisible() {
+        return enabled && skipInvisible;
+    }
+
+    // Item entity counter — reset each frame
+    private int itemEntitiesRendered = 0;
+    public void resetItemCount() { itemEntitiesRendered = 0; }
+    public boolean shouldRenderItemEntity() {
+        if (!enabled) return true;
+        return itemEntitiesRendered++ < itemEntityLimit;
+    }
+
+    // Frustum culling — check if entity is roughly behind camera
+    public boolean isEntityBehindCamera(double entityX, double entityY, double entityZ) {
+        if (!enabled || !frustumCulling) return false;
+        try {
+            Minecraft mc = Minecraft.getInstance();
+            var camera = mc.gameRenderer.mainCamera();
+            var camPos = camera.position();
+            float yaw = camera.yRot();
+
+            double dx = entityX - camPos.x;
+            double dz = entityZ - camPos.z;
+
+            // Camera look direction
+            double lookX = -Math.sin(Math.toRadians(yaw));
+            double lookZ = Math.cos(Math.toRadians(yaw));
+
+            // Dot product — negative = behind camera
+            double dot = dx * lookX + dz * lookZ;
+            double distSq = dx * dx + dz * dz;
+
+            // Skip if behind camera AND far enough (>16 blocks)
+            return dot < 0 && distSq > 16 * 16;
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     public boolean isEnabled() { return enabled; }
