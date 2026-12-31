@@ -115,8 +115,23 @@ public class FPSBoostMod implements ClientModInitializer {
         // Max framerate — unlimited
         try { opts.framerateLimit().set(260); applied++; } catch (Exception e) { logFail("framerateLimit", e); }
 
-        // Particles — minimal
-        try { opts.particles().set(net.minecraft.client.ParticleStatus.MINIMAL); applied++; } catch (Exception e) { logFail("particles", e); }
+        // Particles — minimal (use reflection since ParticleStatus may be renamed in MC 26.3)
+        try {
+            var particleOpt = opts.particles();
+            // Try to find MINIMAL by cycling through values
+            Object current = particleOpt.get();
+            Class<?> enumClass = current.getClass();
+            if (enumClass.isEnum()) {
+                Object[] constants = enumClass.getEnumConstants();
+                // MINIMAL is typically the last enum constant (index 2: ALL=0, DECREASED=1, MINIMAL=2)
+                if (constants.length >= 3) {
+                    @SuppressWarnings("unchecked")
+                    var typedOpt = (net.minecraft.client.OptionInstance<Object>) (Object) particleOpt;
+                    typedOpt.set(constants[constants.length - 1]);
+                    applied++;
+                }
+            }
+        } catch (Exception e) { logFail("particles", e); }
 
         // VSync off
         try { opts.enableVsync().set(false); applied++; } catch (Exception e) { logFail("vsync", e); }
