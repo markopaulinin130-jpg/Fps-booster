@@ -3,14 +3,7 @@
   "minVersion": "0.8",
   "package": "com.fpsboost.mixin",
   "compatibilityLevel": "JAVA_25",
-  "client": [
-    "EntityRenderMixin",
-    "ParticleMixin",
-    "BlockEntityRenderMixin",
-    "LevelRendererMixin",
-    "WeatherRendererMixin",
-    "ExplosionMixin"
-  ],
+  "client": [],
   "injectors": {
     "defaultRequire": 0
   }

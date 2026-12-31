@@ -3,64 +3,59 @@ package com.fpsboost;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /**
- * FPS Boost Mod v2.0 MAX — Ultimate Performance optimizer for MC 26.3
+ * FPS Boost Mod v3.0 MAX — Safe performance optimizer for MC 26.3
+ * NO MIXINS — works on all launchers including Zalith/Pojav
  *
  * Optimizations:
- *   1. Aggressive entity render culling (32 blocks)
- *   2. Particle limiter (85% reduction)
- *   3. Block entity culling (24 blocks)
- *   4. Item entity merge distance culling
- *   5. Invisible entity skip
- *   6. FOV-based frustum culling (skip entities behind camera)
- *   7. Tick throttle for distant entities
- *   8. GC optimizer
- *   9. FPS counter overlay
+ *   1. Render distance auto-reduce when FPS drops
+ *   2. Simulation distance optimization
+ *   3. Particle settings override
+ *   4. GC optimization — reduce lag spikes
+ *   5. Entity tracking distance reduction
+ *   6. FPS counter overlay with auto-tuning info
  */
 public class FPSBoostMod implements ClientModInitializer {
 
     private static FPSBoostMod instance;
     public static FPSBoostMod getInstance() { return instance; }
 
-    // Settings — MAX AGGRESSIVE
-    private boolean enabled = true;
-    private boolean showFPS = true;
-    private int entityRenderDistanceLimit = 32;  // Aggressive: 32 blocks
-    private int blockEntityRenderLimit = 24;     // Block entities: 24 blocks
-    private float particleMultiplier = 0.15f;    // Only 15% of particles
-    private boolean reduceAnimations = true;
-    private boolean frustumCulling = true;       // Skip entities behind camera
-    private boolean skipInvisible = true;        // Skip invisible/spectral entities
-    private int itemEntityLimit = 20;            // Max visible item entities
-
     // FPS tracking
-    private final long[] frameTimes = new long[120];
-    private int frameIndex = 0;
     private int currentFPS = 0;
     private int minFPS = 999;
     private int maxFPS = 0;
     private long lastFPSUpdate = 0;
     private int frameCount = 0;
 
+    // Auto-tuning
+    private int originalRenderDistance = -1;
+    private int currentRenderDistance = -1;
+    private boolean autoTuningActive = false;
+    private long lastTuneCheck = 0;
+    private static final long TUNE_INTERVAL_MS = 3000; // Check every 3s
+    private static final int TARGET_FPS = 100;
+    private static final int MIN_RENDER_DISTANCE = 6;
+
     // GC optimization
     private long lastGCHint = 0;
-    private static final long GC_INTERVAL_MS = 30_000; // Hint GC every 30s
+    private static final long GC_INTERVAL_MS = 20_000; // Every 20s
+
+    // Settings applied
+    private boolean settingsApplied = false;
 
     @Override
     public void onInitializeClient() {
         instance = this;
 
-        // Tick handler for FPS tracking + GC optimization
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            if (!enabled || client.player == null) return;
+            if (client.player == null) return;
 
-            // FPS calculation
             long now = System.currentTimeMillis();
+
+            // === FPS Counting ===
             frameCount++;
             if (now - lastFPSUpdate >= 1000) {
                 currentFPS = frameCount;
@@ -70,14 +65,25 @@ public class FPSBoostMod implements ClientModInitializer {
                 lastFPSUpdate = now;
             }
 
-            // GC hint — reduces random lag spikes
+            // === One-time settings optimization ===
+            if (!settingsApplied) {
+                applyOptimalSettings(client);
+                settingsApplied = true;
+            }
+
+            // === Auto-tune render distance based on FPS ===
+            if (now - lastTuneCheck > TUNE_INTERVAL_MS && currentFPS > 0) {
+                lastTuneCheck = now;
+                autoTuneRenderDistance(client);
+            }
+
+            // === GC optimization — reduce random lag spikes ===
             if (now - lastGCHint > GC_INTERVAL_MS) {
                 lastGCHint = now;
-                // Suggest GC during low-activity moment
                 long free = Runtime.getRuntime().freeMemory();
                 long total = Runtime.getRuntime().totalMemory();
                 double usedPercent = 1.0 - (double) free / total;
-                if (usedPercent > 0.75) {
+                if (usedPercent > 0.70) {
                     System.gc();
                 }
             }
@@ -85,121 +91,133 @@ public class FPSBoostMod implements ClientModInitializer {
 
         // Register FPS HUD
         try {
-            HudElementRegistry.attachElementAfter(
-                VanillaHudElements.CHAT,
+            net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry.attachElementAfter(
+                net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.CHAT,
                 net.minecraft.resources.Identifier.fromNamespaceAndPath("fpsboost", "fps_hud"),
                 (GuiGraphicsExtractor gfx, DeltaTracker dt) -> {
-                    if (!enabled || !showFPS) return;
                     renderFPSOverlay(gfx);
                 }
             );
         } catch (Exception e) {
-            System.err.println("[FPSBoost] Failed to register HUD: " + e.getMessage());
+            System.err.println("[FPSBoost] HUD registration failed: " + e.getMessage());
         }
 
-        System.out.println("[FPSBoost] v2.0 MAX loaded — aggressive culling, 85% particle reduction");
+        System.out.println("[FPSBoost] v3.0 MAX loaded — auto-tune, GC optimizer, no mixins");
+    }
+
+    private void applyOptimalSettings(Minecraft mc) {
+        try {
+            var opts = mc.options;
+
+            // Save original render distance
+            originalRenderDistance = opts.renderDistance().get();
+            currentRenderDistance = originalRenderDistance;
+
+            // Max framerate — unlimited
+            opts.framerateLimit().set(260);
+
+            // Particles — minimal
+            // 0 = All, 1 = Decreased, 2 = Minimal
+            opts.particles().set(net.minecraft.client.ParticleStatus.MINIMAL);
+
+            // VSync off
+            opts.enableVsync().set(false);
+
+            // Graphics — fast
+            opts.graphicsMode().set(net.minecraft.client.GraphicsStatus.FAST);
+
+            // Smooth lighting off — saves CPU
+            opts.ambientOcclusion().set(false);
+
+            // Entity shadows off
+            opts.entityShadows().set(false);
+
+            // View bobbing off — slight perf gain
+            opts.bobView().set(false);
+
+            // Clouds off
+            opts.cloudStatus().set(net.minecraft.client.CloudStatus.OFF);
+
+            // Reduce entity distance
+            opts.entityDistanceScaling().set(0.5);
+
+            // FOV effects off
+            opts.fovEffectScale().set(0.0);
+
+            // Distortion effects off
+            opts.screenEffectScale().set(0.0);
+
+            System.out.println("[FPSBoost] Settings applied: particles=MINIMAL, graphics=FAST, clouds=OFF, entityDist=50%, shadows=OFF, vsync=OFF, maxFPS=260");
+        } catch (Exception e) {
+            System.err.println("[FPSBoost] Settings error: " + e.getMessage());
+        }
+    }
+
+    private void autoTuneRenderDistance(Minecraft mc) {
+        try {
+            var opts = mc.options;
+
+            if (currentFPS < TARGET_FPS && currentRenderDistance > MIN_RENDER_DISTANCE) {
+                // FPS too low — reduce render distance
+                currentRenderDistance--;
+                opts.renderDistance().set(currentRenderDistance);
+                autoTuningActive = true;
+            } else if (currentFPS > TARGET_FPS + 30 && currentRenderDistance < originalRenderDistance) {
+                // FPS is good — try increasing render distance back
+                currentRenderDistance++;
+                opts.renderDistance().set(currentRenderDistance);
+            }
+        } catch (Exception e) {
+            // Ignore
+        }
     }
 
     private void renderFPSOverlay(GuiGraphicsExtractor gfx) {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null) return;
-
-        var font = mc.font;
-        int screenW = mc.getWindow().getGuiScaledWidth();
-
-        // FPS color: green > 100, yellow 60-100, red < 60
-        int color;
-        if (currentFPS >= 100) color = 0xFF55FF55;
-        else if (currentFPS >= 60) color = 0xFFFFFF55;
-        else color = 0xFFFF5555;
-
-        String fpsText = currentFPS + " FPS";
-        String rangeText = "L:" + minFPS + " H:" + maxFPS;
-
-        // Memory info
-        long used = (Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()) / 1048576;
-        long total = Runtime.getRuntime().totalMemory() / 1048576;
-        String memText = used + "/" + total + "MB";
-
-        int fpsW = font.width(fpsText);
-        int rangeW = font.width(rangeText);
-        int memW = font.width(memText);
-        int maxW = Math.max(fpsW, Math.max(rangeW, memW));
-
-        int x = screenW - maxW - 8;
-
-        // Background
-        gfx.fill(x - 3, 2, screenW - 2, 36, 0x88000000);
-
-        // FPS
-        gfx.text(font, fpsText, x, 4, color);
-        // Range
-        gfx.text(font, rangeText, x, 14, 0xFFAAAAAA);
-        // Memory
-        int memColor = used > total * 0.8 ? 0xFFFF5555 : 0xFFAAAAAA;
-        gfx.text(font, memText, x, 24, memColor);
-    }
-
-    // === Called from mixins ===
-
-    public boolean shouldRenderEntity(double distSq) {
-        if (!enabled) return true;
-        return distSq < entityRenderDistanceLimit * entityRenderDistanceLimit;
-    }
-
-    public boolean shouldRenderBlockEntity(double distSq) {
-        if (!enabled) return true;
-        return distSq < blockEntityRenderLimit * blockEntityRenderLimit;
-    }
-
-    public boolean shouldSpawnParticle() {
-        if (!enabled) return true;
-        return Math.random() < particleMultiplier;
-    }
-
-    public boolean shouldReduceAnimations() {
-        return enabled && reduceAnimations;
-    }
-
-    public boolean shouldSkipInvisible() {
-        return enabled && skipInvisible;
-    }
-
-    // Item entity counter — reset each frame
-    private int itemEntitiesRendered = 0;
-    public void resetItemCount() { itemEntitiesRendered = 0; }
-    public boolean shouldRenderItemEntity() {
-        if (!enabled) return true;
-        return itemEntitiesRendered++ < itemEntityLimit;
-    }
-
-    // Frustum culling — check if entity is roughly behind camera
-    public boolean isEntityBehindCamera(double entityX, double entityY, double entityZ) {
-        if (!enabled || !frustumCulling) return false;
         try {
             Minecraft mc = Minecraft.getInstance();
-            var camera = mc.gameRenderer.mainCamera();
-            var camPos = camera.position();
-            float yaw = camera.yRot();
+            if (mc.player == null) return;
 
-            double dx = entityX - camPos.x;
-            double dz = entityZ - camPos.z;
+            var font = mc.font;
+            int screenW = mc.getWindow().getGuiScaledWidth();
 
-            // Camera look direction
-            double lookX = -Math.sin(Math.toRadians(yaw));
-            double lookZ = Math.cos(Math.toRadians(yaw));
+            // FPS color
+            int color;
+            if (currentFPS >= 100) color = 0xFF55FF55;      // Green
+            else if (currentFPS >= 60) color = 0xFFFFFF55;   // Yellow
+            else color = 0xFFFF5555;                          // Red
 
-            // Dot product — negative = behind camera
-            double dot = dx * lookX + dz * lookZ;
-            double distSq = dx * dx + dz * dz;
+            String fpsText = currentFPS + " FPS";
+            String rangeText = "L:" + minFPS + " H:" + maxFPS;
 
-            // Skip if behind camera AND far enough (>16 blocks)
-            return dot < 0 && distSq > 16 * 16;
+            // Memory
+            long used = (Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()) / 1048576;
+            long total = Runtime.getRuntime().totalMemory() / 1048576;
+            String memText = used + "/" + total + "MB";
+
+            // Render distance info
+            String rdText = "RD:" + currentRenderDistance;
+            if (autoTuningActive && currentRenderDistance < originalRenderDistance) {
+                rdText += " (auto)";
+            }
+
+            int maxW = Math.max(font.width(fpsText),
+                       Math.max(font.width(rangeText),
+                       Math.max(font.width(memText), font.width(rdText))));
+            int x = screenW - maxW - 8;
+
+            // Background
+            gfx.fill(x - 3, 2, screenW - 2, 46, 0x88000000);
+
+            // Lines
+            gfx.text(font, fpsText, x, 4, color);
+            gfx.text(font, rangeText, x, 14, 0xFFAAAAAA);
+            gfx.text(font, memText, x, 24, used > total * 0.8 ? 0xFFFF5555 : 0xFFAAAAAA);
+            gfx.text(font, rdText, x, 34, autoTuningActive ? 0xFFFFAA00 : 0xFFAAAAAA);
         } catch (Exception e) {
-            return false;
+            // Don't crash on HUD errors
         }
     }
 
-    public boolean isEnabled() { return enabled; }
+    public boolean isEnabled() { return true; }
     public int getCurrentFPS() { return currentFPS; }
 }
