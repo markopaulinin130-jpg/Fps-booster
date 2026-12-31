@@ -123,17 +123,23 @@ public class FPSBoostMod implements ClientModInitializer {
             }
         } catch (Exception e) {}
 
-        // Graphics FAST via reflection
+        // Graphics FAST — try multiple method names since it varies by MC version
         try {
-            var graphicsOpt = opts.graphicsMode();
-            Object current = graphicsOpt.get();
-            Class<?> enumClass = current.getClass();
-            if (enumClass.isEnum()) {
-                Object[] constants = enumClass.getEnumConstants();
-                if (constants.length >= 1) {
-                    @SuppressWarnings("unchecked")
-                    var typedOpt = (net.minecraft.client.OptionInstance<Object>) (Object) graphicsOpt;
-                    typedOpt.set(constants[0]); // FAST is first
+            java.lang.reflect.Method m = null;
+            for (String name : new String[]{"graphicsMode", "graphicsLevel", "renderType"}) {
+                try { m = opts.getClass().getMethod(name); break; } catch (NoSuchMethodException ignored) {}
+            }
+            if (m != null) {
+                Object graphicsOpt = m.invoke(opts);
+                var getMethod = graphicsOpt.getClass().getMethod("get");
+                Object current = getMethod.invoke(graphicsOpt);
+                Class<?> enumClass = current.getClass();
+                if (enumClass.isEnum()) {
+                    Object[] constants = enumClass.getEnumConstants();
+                    if (constants.length >= 1) {
+                        var setMethod = graphicsOpt.getClass().getMethod("set", Object.class);
+                        setMethod.invoke(graphicsOpt, constants[0]); // FAST is first
+                    }
                 }
             }
         } catch (Exception e) {}
