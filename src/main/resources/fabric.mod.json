@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "fpsboost",
-  "version": "4.0.0",
+  "version": "4.1.0",
   "name": "FPS Boost MAX",
   "description": "Auto-tune performance optimizer — dynamic render distance, optimal settings, GC optimizer. No mixins, works on all launchers.",
   "authors": ["Marko"],

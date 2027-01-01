@@ -94,16 +94,14 @@ public class FPSBoostMod implements ClientModInitializer {
     private void applyUltraSettings(Minecraft mc) {
         var opts = mc.options;
 
-        // Save original RD
+        // ULTRA AGGRESSIVE — RD to 4, sim distance to 4
         try {
             originalRenderDistance = opts.renderDistance().get();
-            // Immediately cap render distance to 8 max for mobile
-            currentRenderDistance = Math.min(originalRenderDistance, 8);
+            currentRenderDistance = 4; // START at 4 — maximum FPS
             opts.renderDistance().set(currentRenderDistance);
         } catch (Exception e) {}
 
-        // Simulation distance — lower = less entity processing
-        try { opts.simulationDistance().set(5); } catch (Exception e) {}
+        try { opts.simulationDistance().set(4); } catch (Exception e) {}
 
         // Max framerate unlimited
         try { opts.framerateLimit().set(260); } catch (Exception e) {}
@@ -149,15 +147,18 @@ public class FPSBoostMod implements ClientModInitializer {
         try { opts.entityShadows().set(false); } catch (Exception e) {}
         try { opts.bobView().set(false); } catch (Exception e) {}
         try { opts.cloudStatus().set(net.minecraft.client.CloudStatus.OFF); } catch (Exception e) {}
-        try { opts.entityDistanceScaling().set(0.5); } catch (Exception e) {}
+        try { opts.entityDistanceScaling().set(0.25); } catch (Exception e) {} // 25% entity distance
         try { opts.fovEffectScale().set(0.0); } catch (Exception e) {}
         try { opts.screenEffectScale().set(0.0); } catch (Exception e) {}
 
-        // Biome blend — lower = faster chunk rendering
+        // Biome blend OFF
         try { opts.biomeBlendRadius().set(0); } catch (Exception e) {}
 
-        // GUI scale — smaller = less rendering
-        try { opts.guiScale().set(2); } catch (Exception e) {}
+        // Mipmaps to 0 — less texture processing
+        try { opts.mipmapLevels().set(0); } catch (Exception e) {}
+
+        // Smooth lighting OFF
+        try { opts.ambientOcclusion().set(false); } catch (Exception e) {}
 
         System.out.println("[FPSBoost] ULTRA settings applied — RD:" + currentRenderDistance);
     }
@@ -167,13 +168,11 @@ public class FPSBoostMod implements ClientModInitializer {
             var opts = mc.options;
 
             if (currentFPS < TARGET_FPS && currentRenderDistance > MIN_RENDER_DISTANCE) {
-                // Drop FAST — 2 chunks at a time when very low
-                int drop = currentFPS < 30 ? 2 : 1;
-                currentRenderDistance = Math.max(MIN_RENDER_DISTANCE, currentRenderDistance - drop);
+                currentRenderDistance = Math.max(MIN_RENDER_DISTANCE, currentRenderDistance - 1);
                 opts.renderDistance().set(currentRenderDistance);
                 autoTuningActive = true;
-            } else if (currentFPS > RECOVER_FPS && currentRenderDistance < Math.min(originalRenderDistance, 10)) {
-                // Recover slowly — only up to 10 max
+            } else if (currentFPS > RECOVER_FPS && currentRenderDistance < 6) {
+                // Only recover up to 6 — keep it tight for mobile
                 currentRenderDistance++;
                 opts.renderDistance().set(currentRenderDistance);
             }
